@@ -40,9 +40,12 @@ for file in all_files:
         for word in words_list:
         # ניקח את הכל מלבד המילה האחרונה            
             city_name = " ".join(words_list[:-1])
-            
-        # הוספת העיר לקובץ       
+            # ניקח את מספר המועצה            
+            council_number = ("".join(words_list[-1])).split('.')[0]
+        # הוספת העיר לקובץ        
         df['city'] = city_name
+        # הוספת מספר המועצה        
+        df['Council Number'] = council_number
         
         # הוספה של הקובץ למשתנה הטבלאות שלנו        
         df_list.append(df)
@@ -57,7 +60,7 @@ all_data = pd.concat(df_list, ignore_index=True)
 
 # נסדר את השמות לאנגלית
 # מתן שמות חדשים ונקיים באנגלית לעמודות
-all_data.columns = ['id','address','area','date', 'price','Block and parcel','neighborhood','rooms','floor', 'A trend of change', 'city']
+all_data.columns = ['id','address','area','date', 'price','Block and parcel','Transaction type','rooms','floor', 'A trend of change', 'city', 'Council Number']
 
 
 # ניקוי עמודת המחיר
@@ -70,13 +73,104 @@ all_data['price'] = all_data['price'].astype(str).str.replace('₪', '', regex=T
 all_data['price'] = all_data['price'].str.replace(',', '', regex=True).str.strip()
 all_data['price'] = pd.to_numeric(all_data['price'], errors='coerce')
 
+
 # מחיקה של העמודת כתובת
 all_data = all_data.drop(columns= 'address')
+
+# מחיקת עמודה של שינוי לאורך זמן 'A trend of change'
+all_data = all_data.drop(columns= 'A trend of change')
 
 # שמירה של המילים שנרצה להחליף מהנתונים
 missing_values_list = ["לא ידוע", "ללא תיכנון", "לא ידוע ", "nan", "NaN"]
 # החלפה של כל הנתונים "לא ידוע" לnan
 all_data.replace(missing_values_list, np.nan, inplace=True)
+
+
+# הורדת שורות שסוג הנכס שלהם NAN
+all_data.dropna(subset=['Transaction type'], inplace=True)
+
+# הוספת עמודה של מחיר למטר מרובע
+all_data['price per sqm'] = all_data['price'] / all_data['area']
+
+# המרה של עמודת חדרים למספר
+all_data['rooms'] = pd.to_numeric(all_data['rooms'], errors='coerce')
+
+# הורדת שורות שהמספר החדרים שלהם NAN
+all_data.dropna(subset=['rooms'], inplace=True)
+ 
+# מחיר לחדר
+all_data['price per room'] = all_data['price'] / all_data['rooms']
+
+
+# פיצול עמודת Block and parcel כדי שנוכל להשתמש במספר הגוש בגרפים
+# ניגש לעמודה Block and parcel ב-all_data נהפוך אותה למחרוזת ונפריד את החלקים המופרדים עם "-"
+# הפקודה expand=True  אומרת לפייתון לקחת את החלקים המפוצלים ולהפוך אותם לטבלה
+split_block = all_data['Block and parcel'].str.split('-', expand=True)
+
+# הוספת העמודות החדשות לטבלה עם שמות מתאימים
+
+# מספר הגוש
+all_data['Block'] = split_block[0]
+# מספר חלקה
+all_data['Parcel'] = split_block[1]
+# תת חלקה
+all_data['Sub-parcel'] = split_block[2]
+
+# מחיקת העמודה המאוחדת מהטבלת הנתונים
+all_data = all_data.drop(columns=['Block and parcel'])
+
+
+# הגדרת מילון מיפוי שממיר כל צורות הכתיב (מילים ומספרים) למספר אחיד
+# הגדרת מילון מיפוי שממיר את כל צורות הכתיב לשם אחיד בעברית
+floor_mapping = {
+    'קומת קרקע': 'קומת קרקע', 
+    'קומה 0': 'קומת קרקע',
+    'ראשונה': 'ראשונה', 
+    'קומה 1': 'ראשונה',
+    'שניה': 'שניה', 
+    'קומה 2': 'שניה',
+    'שלישית': 'שלישית', 
+    'קומה 3': 'שלישית',
+    'רביעית': 'רביעית', 
+    'קומה 4': 'רביעית',
+    'חמישית': 'חמישית', 
+    'קומה 5': 'חמישית',
+    'שישית': 'שישית', 
+    'קומה 6': 'שישית',
+    'שביעית': 'שביעית', 
+    'קומה 7': 'שביעית',
+    'שמינית': 'שמינית', 
+    'קומה 8': 'שמינית',
+    'תשיעית': 'תשיעית', 
+    'קומה 9': 'תשיעית',
+    'עשירית': 'עשירית', 
+    'קומה 10': 'עשירית',
+    'אחת עשרה': 'אחת עשרה', 
+    'קומה 11': 'אחת עשרה',
+    'שתים עשרה': 'שתים עשרה', 
+    'קומה 12': 'שתים עשרה',
+    'שלוש עשרה': 'שלוש עשרה', 
+    'קומה 13': 'שלוש עשרה',
+    'חמש עשרה': 'חמש עשרה', 
+    'קומה 15': 'חמש עשרה',
+    'שש עשרה': 'שש עשרה', 
+    'קומה 16': 'שש עשרה',
+    'שבע עשרה': 'שבע עשרה', 
+    'קומה 17': 'שבע עשרה',
+    'שמונה עשרה': 'שמונה עשרה', 
+    'קומה 18': 'שמונה עשרה',
+    'עשרים ושלוש': 'עשרים ושלוש', 
+    'קומה 23': 'עשרים ושלוש',
+    'עשרים וארבע': 'עשרים וארבע', 
+    'קומה 24': 'עשרים וארבע',
+    'עשרים וחמש': 'עשרים וחמש', 
+    'קומה 25': 'עשרים וחמש',
+}
+
+
+# החלת המיפוי על עמודת הקומות
+all_data['floor'] = all_data['floor'].map(floor_mapping)
+
 
 # בדיקה כמה שורות ועמודות יש לנו בטבלת הנתונים הגדולה
 print("shape:", all_data.shape)
@@ -93,5 +187,5 @@ statistical = all_data.describe()
 
 
 
-
-
+# יצירת קובץ שישמור את כל הנתונים בנקיים כדי שנשתמש בכם ליצירת הדשבורדים
+all_data.to_csv('../data/processed/cleaned_data.csv', index=False, encoding='utf-8-sig')
