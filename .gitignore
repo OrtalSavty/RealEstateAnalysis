@@ -1,3 +1,5 @@
 .spyproject/
 ~$מן פרוייקט.docx
 *.csv
+src/__pycache__/ML.cpython-313.pyc
+models/real_estate_model.pkl
